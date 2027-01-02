@@ -12,8 +12,8 @@ android {
 
     defaultConfig {
         applicationId = "io.aravind9643.vxplayer"
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -69,7 +69,7 @@ dependencies {
     implementation(core.media3.common)
     implementation(core.media3.session)
     // NextLib with every FFmpeg decoder, built from codecs/ by .github/workflows/codecs.yml
-    implementation(files("libs/nextlib-halo.aar"))
+    implementation(files("libs/nextlib-vx.aar"))
 
     // Home network: Windows shares, FTP and the folder lists of WebDAV
     implementation(libs.jcifs.ng)

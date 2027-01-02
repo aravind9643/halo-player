@@ -28,6 +28,10 @@ Download the APK from the [Releases](https://github.com/aravind9643/vx-player-an
 
 Coming from an older build (app ID `io.github.aravind9643.haloplayer`)? This one is `io.aravind9643.vxplayer`, so it installs as a new app next to the old one and can't take over its history, playlists or vault. Move vault files out of the old app, set the new one up, then uninstall the old version. Later updates arrive in the app as usual.
 
+## First start
+
+A short tour opens the first time: a practice video to try the gestures on (swipe to seek, up and down for brightness and volume, double-tap to skip), then the library, the home network and TVs, the private vault, and access to your videos. **Settings → General → Show the tour again** replays it.
+
 ## Features
 
 **Playback**
@@ -60,6 +64,7 @@ Coming from an older build (app ID `io.github.aravind9643.haloplayer`)? This one
 - History, favorites, playlists, statistics, and a storage page that finds large and duplicate files
 - Recycle bin on Android 11 and later, and home-screen shortcuts to folders
 - A kids lock that only opens with a sum
+- An optional app lock with your fingerprint, face or screen lock (Settings → General)
 - A private vault that moves videos into app storage behind a PIN, with biometrics and a recovery code. The files are hidden from other apps but not encrypted, and uninstalling the app deletes them
 
 **Look and feel**
@@ -77,7 +82,7 @@ There are no ads, accounts or trackers. The app goes online only when you play a
 
 ## Building
 
-You need JDK 21 and Android SDK platform 37.1.
+You need JDK 21 and Android SDK platform 37.2. The build, versions and release setup come from android-core's shared Gradle plugin (`io.aravind9643.android-app`) and version catalog (`core`); `gradle/libs.versions.toml` only lists the few libraries the family doesn't share.
 
 ```bash
 ./gradlew testDebugUnitTest   # also draws every screen into app/build/screens
@@ -89,6 +94,15 @@ The pictures above come from the app's own screens, with sample videos. `python 
 For a signed release, set `RELEASE_KEYSTORE_PATH`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`, then run `./gradlew assembleRelease`.
 
 To publish from GitHub, store the same key once as the repository secrets `HALO_KEYSTORE_BASE64`, `HALO_KEYSTORE_PASSWORD`, `HALO_KEY_ALIAS` and `HALO_KEY_PASSWORD`, then push a `v*` tag. The release runs through android-core's shared workflow, with notes from `.github/release-notes/v<version>.md`. Keep that key safe: Android accepts an update only if it is signed with the key of the installed version.
+
+## Project structure
+
+The code follows android-core's [app structure](https://github.com/aravind9643/android-core#app-structure), under `io.aravind9643.vxplayer`:
+
+- `VxPlayerApplication`, `MainActivity` at the root; `app/` holds `AppRoot` (lock, tour, app), the navigation shell and `MainViewModel`
+- `data/` with `local/` (library scanning, history, vault, recycle bin), `remote/` (home network, TV casting, OpenSubtitles), `repository/`, `model/` and `prefs/`
+- `feature/<name>/` for each screen, with `components/` for its pieces; the playback engine lives in `feature/player/engine/`
+- `ui/` for the theme glue and the video lists and cards, `service/` for playback, casting and shortcuts, `util/` for the rest
 
 ## Credits
 
