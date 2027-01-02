@@ -30,11 +30,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.aravind9643.vxplayer.data.BinnedFile
 import io.aravind9643.vxplayer.data.RecycleBin
-import io.aravind9643.vxplayer.model.countOf
-import io.aravind9643.vxplayer.model.formatFileSize
+import io.aravind9643.core.format.countOf
+import io.aravind9643.core.format.formatFileSize
 import io.aravind9643.vxplayer.ui.HaloUiState
 import io.aravind9643.vxplayer.ui.HaloViewModel
 import io.aravind9643.core.ui.components.ActionRow
+import io.aravind9643.core.ui.components.CorePage
 import io.aravind9643.core.ui.components.ConfirmDialog
 import io.aravind9643.core.ui.components.EmptyState
 
@@ -42,12 +43,12 @@ import io.aravind9643.core.ui.components.EmptyState
 fun BinPage(ui: HaloUiState, vm: HaloViewModel, onBack: () -> Unit) {
     val files = ui.bin
     var deleting by remember { mutableStateOf<List<BinnedFile>>(emptyList()) }
-    PageScaffold("Recycle bin", onBack, if (files.isEmpty()) null else "${countOf(files.size, "file")} · ${formatFileSize(files.sumOf { it.sizeBytes })}") { inner ->
+    CorePage("Recycle bin", onBack, subtitle = if (files.isEmpty()) null else "${countOf(files.size, "file")} · ${formatFileSize(files.sumOf { it.sizeBytes })}") { inner ->
         if (files.isEmpty()) {
             Column(Modifier.padding(inner)) {
                 EmptyState(Icons.Rounded.Delete, "The bin is empty", "Videos you delete stay here for 30 days, so you can bring them back.")
             }
-            return@PageScaffold
+            return@CorePage
         }
         LazyColumn(
             Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
@@ -78,6 +79,7 @@ fun BinPage(ui: HaloUiState, vm: HaloViewModel, onBack: () -> Unit) {
         val files = deleting
         ConfirmDialog(
             if (files.size == 1) "Delete this file for good?" else "Delete ${files.size} files for good?", "Nothing can bring them back after this.", "Delete", { deleting = emptyList() },
+            icon = Icons.Rounded.DeleteForever, destructive = true,
         ) { vm.deleteFromBin(files) }
     }
 }

@@ -4,8 +4,8 @@ import io.aravind9643.vxplayer.data.VaultSecurity
 import io.aravind9643.vxplayer.data.VideoLibraryScanner
 import io.aravind9643.vxplayer.model.SortOrder
 import io.aravind9643.vxplayer.model.VideoItem
-import io.aravind9643.vxplayer.model.formatDuration
-import io.aravind9643.vxplayer.model.formatFileSize
+import io.aravind9643.core.format.formatDuration
+import io.aravind9643.core.format.formatFileSize
 import io.aravind9643.vxplayer.player.SubtitleParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals

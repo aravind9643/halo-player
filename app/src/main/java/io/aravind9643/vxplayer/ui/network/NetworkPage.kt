@@ -56,14 +56,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.aravind9643.vxplayer.data.VideoLibraryScanner
 import io.aravind9643.vxplayer.data.network.NetworkServer
 import io.aravind9643.vxplayer.data.network.ServerKind
-import io.aravind9643.vxplayer.model.formatFileSize
+import io.aravind9643.core.format.formatFileSize
 import io.aravind9643.vxplayer.ui.HaloUiState
 import io.aravind9643.vxplayer.ui.HaloViewModel
 import io.aravind9643.core.ui.components.ActionRow
 import io.aravind9643.core.ui.components.ConfirmDialog
 import io.aravind9643.core.ui.components.EmptyState
 import io.aravind9643.core.ui.components.SectionLabel
-import io.aravind9643.vxplayer.ui.tools.PageScaffold
+import io.aravind9643.core.ui.components.CorePage
 
 private val around = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp)
 
@@ -80,7 +80,7 @@ fun NetworkPage(ui: HaloUiState, vm: HaloViewModel, onBack: () -> Unit) {
     if (place == null) return ServerList(ui, vm, onBack)
     BackHandler { vm.leaveNetworkFolder() }
     val subtitle = if (place.trail.size > 1) place.server.title else null
-    PageScaffold(place.trail.last().second, vm::leaveNetworkFolder, subtitle, { IconButton(vm::reloadNetworkFolder) { Icon(Icons.Rounded.Refresh, "Refresh") } }) { inner ->
+    CorePage(place.trail.last().second, vm::leaveNetworkFolder, subtitle = subtitle, actions = { IconButton(vm::reloadNetworkFolder) { Icon(Icons.Rounded.Refresh, "Refresh") } }) { inner ->
         Box(Modifier.padding(inner).fillMaxSize()) {
             when {
                 place.error != null -> EmptyState(place.server.kind.icon(), "Could not open this folder", place.error, "Try again", vm::reloadNetworkFolder)
@@ -108,7 +108,7 @@ private fun ServerList(ui: HaloUiState, vm: HaloViewModel, onBack: () -> Unit) {
     val servers by vm.servers.all.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<NetworkServer?>(null) }
     var removing by remember { mutableStateOf<NetworkServer?>(null) }
-    PageScaffold("Home network", onBack, "Videos on your computers and NAS") { inner ->
+    CorePage("Home network", onBack, subtitle = "Videos on your computers and NAS") { inner ->
         LazyColumn(Modifier.padding(inner).fillMaxSize(), contentPadding = around, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             itemsIndexed(servers, key = { _, s -> s.id }) { i, s ->
                 ActionRow(
@@ -137,7 +137,7 @@ private fun ServerList(ui: HaloUiState, vm: HaloViewModel, onBack: () -> Unit) {
         }
     }
     editing?.let { first -> ServerDialog(first, servers.none { it.id == first.id }, { editing = null }) { vm.saveServer(it) } }
-    removing?.let { s -> ConfirmDialog("Remove ${s.title}?", "Its videos stay where they are. VX Player only forgets the address and password.", "Remove", { removing = null }) { vm.servers.remove(s.id) } }
+    removing?.let { s -> ConfirmDialog("Remove ${s.title}?", "Its videos stay where they are. VX Player only forgets the address and password.", "Remove", { removing = null }, icon = Icons.Rounded.Delete, destructive = true) { vm.servers.remove(s.id) } }
 }
 
 @Composable

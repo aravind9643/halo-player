@@ -13,8 +13,8 @@ import io.aravind9643.core.ui.components.ConfirmDialog
 import io.aravind9643.core.ui.components.MenuRow
 import io.aravind9643.core.ui.components.MenuTitle
 import io.aravind9643.core.ui.components.TextDialog
-import io.aravind9643.vxplayer.model.formatFileSize
-import io.aravind9643.vxplayer.model.formatDuration
+import io.aravind9643.core.format.formatFileSize
+import io.aravind9643.core.format.formatDuration
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import android.os.Build
@@ -81,7 +81,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import io.aravind9643.vxplayer.model.countOf
+import io.aravind9643.core.format.countOf
 import io.aravind9643.vxplayer.model.LibraryLayout
 import io.aravind9643.vxplayer.model.SwipeAction
 import io.aravind9643.vxplayer.model.VideoItem
@@ -234,7 +234,7 @@ fun VideoCollection(
                     ?: "They go to the recycle bin. You can bring them back from the Library tab for 30 days."
                 else -> "This removes the ${if (d.videos.size == 1) "file" else "files"} from your device for good."
             },
-            "Delete", close,
+            "Delete", close, icon = Icons.Rounded.Delete, destructive = true,
         ) { vm.deleteVideos(d.videos) }
         is VideoDialog.Rename -> TextDialog(
             "Rename", "Name", "Rename", d.video.displayName.substringBeforeLast('.'), onDismiss = close,
@@ -245,7 +245,7 @@ fun VideoCollection(
             "Move to the vault?",
             "The files move into VX Player's private storage, where other apps cannot see them. " +
                 "Uninstalling VX Player or clearing its data deletes everything in the vault, so move videos back out first.",
-            "Move", close,
+            "Move", close, icon = Icons.Rounded.Lock,
         ) { vm.moveToVault(d.videos) }
     }
 }

@@ -32,11 +32,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import io.aravind9643.vxplayer.data.HistoryStore
-import io.aravind9643.vxplayer.model.countOf
+import io.aravind9643.core.format.countOf
 import io.aravind9643.vxplayer.model.LibraryLayout
 import io.aravind9643.vxplayer.model.VideoItem
 import io.aravind9643.vxplayer.model.VideoRecord
-import io.aravind9643.vxplayer.model.formatDuration
+import io.aravind9643.core.format.formatDuration
 import io.aravind9643.vxplayer.ui.HaloUiState
 import io.aravind9643.vxplayer.ui.HaloViewModel
 import io.aravind9643.core.ui.components.ConfirmDialog
@@ -105,7 +105,7 @@ fun HistoryScreen(ui: HaloUiState, vm: HaloViewModel, onBack: () -> Unit) {
     if (clearing) {
         ConfirmDialog(
             "Clear history?", "Resume points and watched marks are removed. Your videos and bookmarks stay.", "Clear", { clearing = false },
-            vm::clearHistory,
+            icon = Icons.Rounded.DeleteSweep, destructive = true, onConfirm = vm::clearHistory,
         )
     }
 }

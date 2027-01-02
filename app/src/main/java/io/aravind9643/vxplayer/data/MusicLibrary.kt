@@ -3,7 +3,7 @@ package io.aravind9643.vxplayer.data
 import androidx.compose.runtime.Immutable
 import io.aravind9643.vxplayer.model.MusicSort
 import io.aravind9643.vxplayer.model.VideoItem
-import io.aravind9643.vxplayer.model.countOf
+import io.aravind9643.core.format.countOf
 
 /** An album, an artist or a folder with its songs. */
 @Immutable

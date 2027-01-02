@@ -4,7 +4,8 @@ package io.aravind9643.vxplayer.ui.tools
 
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExperimentalMaterial3Api
-import io.aravind9643.core.ui.components.CoreTopBar
+import io.aravind9643.core.ui.components.CorePage
+import io.aravind9643.core.ui.components.InfoRow
 import android.os.StatFs
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Podcasts
@@ -48,31 +50,18 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.aravind9643.vxplayer.data.VideoLibraryScanner
-import io.aravind9643.vxplayer.model.countOf
+import io.aravind9643.core.format.countOf
 import io.aravind9643.vxplayer.model.LibraryLayout
 import io.aravind9643.vxplayer.model.SavedStream
-import io.aravind9643.vxplayer.model.formatFileSize
+import io.aravind9643.core.format.formatFileSize
+import io.aravind9643.core.format.formatSpan
+import io.aravind9643.core.ui.motion.arrive
 import io.aravind9643.vxplayer.ui.HaloUiState
 import io.aravind9643.vxplayer.ui.HaloViewModel
 import io.aravind9643.core.ui.components.ActionRow
+import io.aravind9643.core.ui.components.EmptyState
 import io.aravind9643.core.ui.components.SectionLabel
 import io.aravind9643.vxplayer.ui.components.VideoCollection
-
-@Composable
-fun PageScaffold(
-    title: String,
-    onBack: () -> Unit,
-    subtitle: String? = null,
-    actions: @Composable () -> Unit = {},
-    content: @Composable (PaddingValues) -> Unit,
-) {
-    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
-        Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = { CoreTopBar(title, scroll, subtitle, onBack) { actions() } },
-        content = content,
-    )
-}
 
 private val listPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp)
 
@@ -96,7 +85,7 @@ fun MediaManagerPage(ui: HaloUiState, vm: HaloViewModel, onBack: () -> Unit) {
         }
     }
     val storage = remember { runCatching { StatFs(android.os.Environment.getExternalStorageDirectory().path) }.getOrNull() }
-    PageScaffold("Storage", onBack) { inner ->
+    CorePage("Storage", onBack) { inner ->
         VideoCollection(
             shown, ui.copy(settings = ui.settings.copy(libraryLayout = LibraryLayout.CLEAN_LIST, showSize = true)), vm,
             Modifier.padding(inner), listPadding,
@@ -121,8 +110,9 @@ fun MediaManagerPage(ui: HaloUiState, vm: HaloViewModel, onBack: () -> Unit) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Shelf.entries.forEach { FilterChip(shelf == it, { shelf = it }, { Text(it.label) }) }
                     }
-                    Text(
-                        if (shown.isEmpty()) "Nothing here." else "${shelf.hint} · ${formatFileSize(shown.sumOf { it.sizeBytes })}",
+                    if (shown.isEmpty()) EmptyState(Icons.Rounded.CheckCircle, "Nothing here", shelf.hint, fill = false)
+                    else Text(
+                        "${shelf.hint} · ${formatFileSize(shown.sumOf { it.sizeBytes })}",
                         Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -138,7 +128,7 @@ fun StreamsPage(ui: HaloUiState, vm: HaloViewModel, onBack: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     val streams = ui.settings.streams
     fun change(edit: (List<SavedStream>) -> List<SavedStream>) = vm.edit { it.copy(streams = edit(it.streams)) }
-    PageScaffold("Network streams", onBack, "HTTP, HLS and DASH") { inner ->
+    CorePage("Network streams", onBack, subtitle = "HTTP, HLS and DASH") { inner ->
         LazyColumn(
             Modifier.padding(inner).fillMaxSize(), contentPadding = listPadding,
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -178,8 +168,8 @@ fun StatisticsPage(ui: HaloUiState, onBack: () -> Unit) {
     val folders = records.groupBy { it.folder.ifBlank { "Other" } }.mapValues { (_, r) -> r.sumOf { it.watchedMs } }
         .filterValues { it >= 60_000 }.toList().sortedByDescending { it.second }.take(5)
     val top = records.filter { it.playCount > 0 }.sortedByDescending { it.playCount }.take(5)
-    fun time(minutes: Long) = if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m" else "${minutes}m"
-    PageScaffold("Statistics", onBack, "Counted on this device only") { inner ->
+    fun time(minutes: Long) = formatSpan(minutes * 60_000)
+    CorePage("Statistics", onBack, subtitle = "Counted on this device only") { inner ->
         LazyColumn(
             Modifier.padding(inner).navigationBarsPadding(), contentPadding = listPadding,
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -201,7 +191,7 @@ fun StatisticsPage(ui: HaloUiState, onBack: () -> Unit) {
                 }
             }
             if (top.isNotEmpty()) item { SectionLabel("Most played") }
-            itemsIndexed(top) { i, r -> ActionRow(Icons.Rounded.PlayArrow, r.title, i, top.size, subtitle = "${countOf(r.playCount, "play")}") {} }
+            itemsIndexed(top) { i, r -> InfoRow(r.title, i, top.size, Modifier.arrive(i), subtitle = countOf(r.playCount, "play"), leading = { Icon(Icons.Rounded.PlayArrow, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }) }
             if (folders.isNotEmpty()) item { SectionLabel("Time by folder") }
             if (folders.isNotEmpty()) {
                 item {

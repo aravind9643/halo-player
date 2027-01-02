@@ -115,15 +115,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.aravind9643.vxplayer.model.countOf
+import io.aravind9643.core.format.countOf
 import io.aravind9643.vxplayer.model.FolderSort
 import io.aravind9643.vxplayer.model.LibraryLayout
 import io.aravind9643.vxplayer.model.LibraryTab
 import io.aravind9643.vxplayer.model.QuickFilter
 import io.aravind9643.vxplayer.model.SortOrder
 import io.aravind9643.vxplayer.model.VideoFolder
-import io.aravind9643.vxplayer.model.formatDuration
-import io.aravind9643.vxplayer.model.formatFileSize
+import io.aravind9643.core.format.formatDuration
+import io.aravind9643.core.format.formatFileSize
 import io.aravind9643.vxplayer.ui.HaloUiState
 import io.aravind9643.vxplayer.ui.HaloViewModel
 import io.aravind9643.core.ui.components.ConfirmDialog
@@ -542,6 +542,7 @@ private fun FolderList(ui: HaloUiState, vm: HaloViewModel, padding: PaddingValue
     deleting?.let { f ->
         ConfirmDialog(
             "Delete ${countOf(f.count, "video")}?", "Every video in “${f.name}” is removed from your device for good.", "Delete", { deleting = null },
+            icon = Icons.Rounded.Delete, destructive = true,
         ) { vm.deleteVideos(f.videos) }
     }
 }

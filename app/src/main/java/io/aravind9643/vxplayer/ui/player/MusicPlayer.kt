@@ -94,7 +94,7 @@ import io.aravind9643.vxplayer.data.VideoThumbnailCache
 import io.aravind9643.vxplayer.model.LoopMode
 import io.aravind9643.vxplayer.model.PlaybackUiState
 import io.aravind9643.vxplayer.model.VideoItem
-import io.aravind9643.vxplayer.model.formatDuration
+import io.aravind9643.core.format.formatDuration
 import io.aravind9643.vxplayer.ui.HaloUiState
 import io.aravind9643.vxplayer.ui.HaloViewModel
 import io.aravind9643.vxplayer.ui.components.PlaylistPicker

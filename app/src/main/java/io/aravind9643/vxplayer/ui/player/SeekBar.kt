@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.dp
 import io.aravind9643.vxplayer.model.AppSettings
 import io.aravind9643.vxplayer.model.PlaybackUiState
 import io.aravind9643.vxplayer.model.SliderStyle
-import io.aravind9643.vxplayer.model.formatDuration
+import io.aravind9643.core.format.formatDuration
 
 @Composable
 internal fun SeekBar(

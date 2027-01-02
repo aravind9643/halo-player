@@ -111,8 +111,8 @@ import io.aravind9643.vxplayer.model.AppSettings
 import io.aravind9643.vxplayer.model.LibraryLayout
 import io.aravind9643.vxplayer.model.VideoItem
 import io.aravind9643.vxplayer.model.VideoRecord
-import io.aravind9643.vxplayer.model.formatDuration
-import io.aravind9643.vxplayer.model.formatFileSize
+import io.aravind9643.core.format.formatDuration
+import io.aravind9643.core.format.formatFileSize
 import java.text.DateFormat
 import java.util.Date
 

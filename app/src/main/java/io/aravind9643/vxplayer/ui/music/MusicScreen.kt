@@ -73,7 +73,7 @@ import io.aravind9643.vxplayer.model.LibraryLayout
 import io.aravind9643.vxplayer.model.MusicSort
 import io.aravind9643.vxplayer.model.VideoItem
 import io.aravind9643.vxplayer.model.VideoPlaylist
-import io.aravind9643.vxplayer.model.countOf
+import io.aravind9643.core.format.countOf
 import io.aravind9643.vxplayer.ui.HaloUiState
 import io.aravind9643.vxplayer.ui.HaloViewModel
 import io.aravind9643.vxplayer.ui.Page
@@ -232,6 +232,7 @@ private fun SortButton(order: MusicSort, onSort: (MusicSort) -> Unit) {
 @Composable
 private fun NothingFound(query: String) = EmptyState(
     Icons.Rounded.Search, "Nothing found", if (query.isEmpty()) "Nothing to show here yet." else "No match for “$query” here.",
+    fill = false,
 )
 
 @Composable

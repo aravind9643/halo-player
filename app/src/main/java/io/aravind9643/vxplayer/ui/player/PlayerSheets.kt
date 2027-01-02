@@ -147,7 +147,7 @@ import io.aravind9643.vxplayer.model.PlaybackUiState
 import io.aravind9643.vxplayer.model.PlayerTool
 import io.aravind9643.vxplayer.model.SubtitleStyleSettings
 import io.aravind9643.vxplayer.model.TrackOption
-import io.aravind9643.vxplayer.model.formatDuration
+import io.aravind9643.core.format.formatDuration
 import io.aravind9643.vxplayer.ui.HaloViewModel
 import io.aravind9643.core.ui.components.ActionRow
 import io.aravind9643.core.ui.components.SectionLabel

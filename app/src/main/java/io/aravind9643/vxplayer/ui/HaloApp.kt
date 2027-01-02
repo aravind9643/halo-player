@@ -12,7 +12,7 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.outlined.MusicNote
 import io.aravind9643.vxplayer.ui.music.MusicScreen
 import io.aravind9643.vxplayer.ui.components.VideoThumbnail
-import io.aravind9643.vxplayer.model.formatDuration
+import io.aravind9643.core.format.formatDuration
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.outlined.PlayCircle

@@ -609,34 +609,6 @@ data class PlaybackStats(
     val color: String = "",
 )
 
-fun formatDuration(ms: Long): String {
-    if (ms <= 0L) return "0:00"
-    val totalSec = ms / 1000L
-    val hours = totalSec / 3600L
-    val minutes = (totalSec % 3600L) / 60L
-    val seconds = totalSec % 60L
-    return if (hours > 0L) {
-        String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
-    } else {
-        String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
-    }
-}
-
-/** "1 video", "2 videos". */
-fun countOf(n: Int, noun: String): String = if (n == 1) "1 $noun" else "$n ${noun}s"
-
-fun formatFileSize(bytes: Long): String {
-    if (bytes <= 0L) return "0 B"
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
-    var value = bytes.toDouble()
-    var unitIdx = 0
-    while (value >= 1024.0 && unitIdx < units.lastIndex) {
-        value /= 1024.0
-        unitIdx++
-    }
-    return if (unitIdx == 0) "${bytes} B" else String.format(Locale.ROOT, "%.1f %s", value, units[unitIdx])
-}
-
 /** Turns an amplitude percentage (100 = unchanged) into decibels. */
 fun boostPercentToDb(percent: Int): Float =
     if (percent <= 100) 0f else (20.0 * kotlin.math.log10(percent / 100.0)).toFloat()

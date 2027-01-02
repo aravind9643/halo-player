@@ -2,6 +2,9 @@
 
 package io.aravind9643.vxplayer.ui.vault
 
+import io.aravind9643.core.ui.components.CorePage
+import io.aravind9643.core.ui.components.NoticeCard
+import androidx.compose.material.icons.rounded.Info
 import io.aravind9643.core.ui.components.CoreTopBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,8 +62,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.aravind9643.vxplayer.data.UnlockResult
-import io.aravind9643.vxplayer.model.countOf
-import io.aravind9643.vxplayer.model.formatFileSize
+import io.aravind9643.core.format.countOf
+import io.aravind9643.core.format.formatFileSize
 import io.aravind9643.vxplayer.ui.HaloUiState
 import io.aravind9643.vxplayer.ui.HaloViewModel
 import io.aravind9643.core.ui.components.ConfirmDialog
@@ -145,7 +148,16 @@ private fun VaultContents(
             if (ui.vaultVideos.isEmpty()) {
                 EmptyState(Icons.Rounded.Lock, "The vault is empty", "Open a video's options and choose Move to vault.")
             } else {
-                VideoCollection(ui.vaultVideos, ui, vm, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp))
+                VideoCollection(
+                    ui.vaultVideos, ui, vm, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                    header = {
+                        NoticeCard(
+                            Icons.Rounded.Info, "Only on this phone",
+                            "Uninstalling VX Player or clearing its data deletes the vault. Move videos back out first.",
+                            Modifier.padding(bottom = 8.dp),
+                        )
+                    },
+                )
             }
         }
     }
@@ -256,7 +268,7 @@ private fun PinPage(
     footer: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Scaffold(topBar = { CoreTopBar("", onBack = onBack) }) { inner -> Column(
+    CorePage("", onBack) { inner -> Column(
         Modifier.padding(inner).fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {

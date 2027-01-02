@@ -6,7 +6,7 @@ import io.aravind9643.vxplayer.ui.components.VideoThumbnail
 import io.aravind9643.core.ui.components.IconTile
 import io.aravind9643.core.ui.components.CoreTopBar
 import io.aravind9643.vxplayer.ui.Page
-import io.aravind9643.vxplayer.model.formatFileSize
+import io.aravind9643.core.format.formatFileSize
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
@@ -75,7 +75,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
-import io.aravind9643.vxplayer.model.countOf
+import io.aravind9643.core.format.countOf
 import io.aravind9643.vxplayer.model.VideoPlaylist
 import io.aravind9643.vxplayer.data.RecycleBin
 import io.aravind9643.vxplayer.ui.HaloUiState
@@ -253,7 +253,7 @@ private fun PlaylistPage(playlist: VideoPlaylist, ui: HaloUiState, vm: HaloViewM
     }
     if (renaming) TextDialog("Rename playlist", "Name", "Rename", playlist.name, onDismiss = { renaming = false }) { vm.renamePlaylist(playlist.id, it) }
     if (deleting) {
-        ConfirmDialog("Delete “${playlist.name}”?", "The videos themselves stay on your device.", "Delete", { deleting = false }) {
+        ConfirmDialog("Delete “${playlist.name}”?", "The videos themselves stay on your device.", "Delete", { deleting = false }, icon = Icons.Rounded.Delete, destructive = true) {
             vm.deletePlaylist(playlist.id)
         }
     }
