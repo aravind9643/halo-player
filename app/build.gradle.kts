@@ -40,6 +40,10 @@ android {
 dependencies {
     implementation(core.core.ui)
     implementation(core.core.update)
+    implementation(core.core.format)
+    implementation(core.core.lock)
+    // FragmentActivity, which the lock's system prompt needs as its host
+    implementation(core.androidx.biometric)
 
     implementation(platform(core.compose.bom))
     implementation(core.androidx.activity.compose)

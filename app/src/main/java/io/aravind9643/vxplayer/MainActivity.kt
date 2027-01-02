@@ -19,7 +19,6 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.util.Rational
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -32,13 +31,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.aravind9643.vxplayer.model.ExitBehavior
 import io.aravind9643.vxplayer.model.PlaybackUiState
-import io.aravind9643.vxplayer.ui.HaloApp
+import io.aravind9643.vxplayer.app.AppRoot
 import io.aravind9643.vxplayer.ui.HaloUiState
 import io.aravind9643.vxplayer.ui.HaloViewModel
 import io.aravind9643.vxplayer.ui.Page
@@ -49,8 +49,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+/** A FragmentActivity because the app lock's system prompt needs one as its host. */
+class MainActivity : FragmentActivity() {
     private val vm: HaloViewModel by viewModels()
+    private val lock get() = (application as HaloApplication).lock
     private var isInPip by mutableStateOf(false)
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -86,7 +88,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(style, style)
             }
             HaloTheme(ui.settings, dark) {
-                HaloApp(ui, vm, isInPip, ::enterPip, ::askForVideos, if (Build.VERSION.SDK_INT >= 29 && canUseBiometrics()) ::askBiometric else null)
+                AppRoot(ui, vm, lock, isInPip, ::enterPip, ::askForVideos, if (Build.VERSION.SDK_INT >= 29 && canUseBiometrics()) ::askBiometric else null)
             }
         }
     }
@@ -125,11 +127,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        lock.onStart()
         vm.setHasStoragePermission(hasVideoPermission())
         vm.onAppShown()
     }
 
     override fun onStop() {
+        lock.onStop()
         super.onStop()
         if (!isChangingConfigurations) vm.onAppHidden()
     }

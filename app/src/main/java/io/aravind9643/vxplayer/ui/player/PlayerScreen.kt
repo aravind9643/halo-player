@@ -144,7 +144,7 @@ import io.aravind9643.vxplayer.player.matchingRefreshRate
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import io.aravind9643.vxplayer.model.TapAction
-import io.aravind9643.vxplayer.model.formatDuration
+import io.aravind9643.core.format.formatDuration
 import io.aravind9643.vxplayer.player.HaloVideoView
 import io.aravind9643.vxplayer.player.PictureTransform
 import io.aravind9643.vxplayer.ui.HaloViewModel
@@ -970,13 +970,13 @@ private fun BarButton(icon: ImageVector, label: String, iconSize: Dp = 24.dp, en
 
 private fun reachesEnd(before: Float, after: Float, lowest: Float) = before != after && (after == lowest || after == 1f)
 
-private fun brightnessIcon(level: Float) = when {
+internal fun brightnessIcon(level: Float) = when {
     level < 0.34f -> Icons.Rounded.BrightnessLow
     level < 0.67f -> Icons.Rounded.BrightnessMedium
     else -> Icons.Rounded.BrightnessHigh
 }
 
-private fun volumeIcon(level: Float) = when {
+internal fun volumeIcon(level: Float) = when {
     level <= 0f -> Icons.AutoMirrored.Rounded.VolumeOff
     level < 0.5f -> Icons.AutoMirrored.Rounded.VolumeDown
     else -> Icons.AutoMirrored.Rounded.VolumeUp

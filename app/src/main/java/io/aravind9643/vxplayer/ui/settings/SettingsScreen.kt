@@ -5,6 +5,7 @@ package io.aravind9643.vxplayer.ui.settings
 import io.aravind9643.core.ui.motion.PageSwitch
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.clickable
@@ -85,6 +86,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.aravind9643.vxplayer.BuildConfig
 import io.aravind9643.vxplayer.data.CrashLog
+import io.aravind9643.core.update.UpdateCard
 import io.aravind9643.core.update.UpdateState
 import io.aravind9643.vxplayer.data.RecycleBin
 import io.aravind9643.vxplayer.data.VideoLibraryScanner
@@ -110,17 +112,21 @@ import io.aravind9643.vxplayer.model.TapAction
 import io.aravind9643.vxplayer.ui.theme.themeSettings
 import io.aravind9643.vxplayer.ui.theme.withTheme
 import io.aravind9643.core.ui.components.ActionRow
+import io.aravind9643.core.ui.motion.arrive
 import io.aravind9643.core.ui.components.AppearanceSection
+import io.aravind9643.core.ui.components.SettingsGroup
+import io.aravind9643.core.ui.intro.TutorialRow
+import io.aravind9643.core.lock.LockRow
 import io.aravind9643.core.ui.components.SectionLabel
 import io.aravind9643.core.ui.components.SwitchRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import io.aravind9643.vxplayer.model.formatFileSize
+import io.aravind9643.core.format.formatFileSize
 import io.aravind9643.vxplayer.ui.HaloUiState
 import io.aravind9643.vxplayer.ui.HaloViewModel
 import io.aravind9643.core.ui.components.ConfirmDialog
 import io.aravind9643.core.ui.components.TextDialog
-import io.aravind9643.vxplayer.ui.tools.PageScaffold
+import io.aravind9643.core.ui.components.CorePage
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -131,7 +137,7 @@ private enum class Section(val title: String, val hint: String, val icon: ImageV
     DECODER("Decoder", "Hardware or software", Icons.Rounded.Memory),
     AUDIO("Audio", "Boost, language, sync", Icons.AutoMirrored.Rounded.VolumeUp),
     SUBTITLE("Subtitle", "Text, language, online search", Icons.Rounded.Subtitles),
-    GENERAL("General", "History, backup, reset", Icons.Rounded.Settings),
+    GENERAL("General", "App lock, tour, history, backup, reset", Icons.Rounded.Settings),
     ABOUT("About and updates", "Version, updates, licenses", Icons.Rounded.Info),
 }
 
@@ -409,7 +415,7 @@ fun SettingsScreen(ui: HaloUiState, vm: HaloViewModel, onBack: () -> Unit) {
             searching -> items.filter { it.title.contains(query, true) || it.hint?.contains(query, true) == true || it.section.title.contains(query, true) }
             else -> items.filter { it.section == open }
         }
-        PageScaffold(open?.title ?: "Settings", { if (open != null) section = null else onBack() }) { inner ->
+        CorePage(open?.title ?: "Settings", { if (open != null) section = null else onBack() }) { inner ->
             LazyColumn(
                 Modifier.padding(inner).fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -419,14 +425,20 @@ fun SettingsScreen(ui: HaloUiState, vm: HaloViewModel, onBack: () -> Unit) {
                         SearchBox(query, { query = it }, "Search settings", Modifier.padding(top = 4.dp, bottom = 8.dp))
                     }
                     if (!searching) {
-                        itemsIndexed(Section.entries) { i, it -> ActionRow(it.icon, it.title, i, Section.entries.size, subtitle = it.hint) { section = it } }
+                        itemsIndexed(Section.entries) { i, it -> ActionRow(it.icon, it.title, i, Section.entries.size, Modifier.arrive(i), subtitle = it.hint) { section = it } }
                         return@LazyColumn
                     }
                 }
                 if (open == Section.APPEARANCE) item(key = "appearance") {
                     AppearanceSection(s.themeSettings(context.filesDir), { theme -> vm.edit { it.withTheme(theme) } })
                 }
-                if (open == Section.ABOUT) item { UpdateCard(update, vm) }
+                if (open == Section.GENERAL) item(key = "privacy") {
+                    SettingsGroup("Privacy and help") {
+                        LockRow(vm.lock, 0, 2)
+                        TutorialRow(1, 2, vm::replayIntro)
+                    }
+                }
+                if (open == Section.ABOUT) item { UpdateCard(vm.updater, update, Modifier.padding(bottom = 12.dp)) }
                 // While searching, the heading says which page a setting lives on.
                 shown.groupBy { if (searching) it.section.title else it.group }.forEach { (heading, rows) ->
                     if (heading.isNotEmpty()) item(key = "heading:$heading") { SectionLabel(heading) }
@@ -569,48 +581,6 @@ private fun PickerDialog(
 }
 
 @Composable
-fun UpdateCard(state: UpdateState, vm: HaloViewModel) {
-    val context = LocalContext.current
-    val update = when (state) {
-        is UpdateState.Available -> state.update
-        is UpdateState.Downloading -> state.update
-        is UpdateState.Installing -> state.update
-        is UpdateState.Failed -> state.update
-        else -> null
-    }
-    if (update == null && state !is UpdateState.Failed) return
-    androidx.compose.material3.Card(
-        Modifier.fillMaxWidth().padding(bottom = 12.dp), shape = MaterialTheme.shapes.extraLarge,
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (update != null) {
-                Text("VX Player ${update.version}", style = MaterialTheme.typography.titleLargeEmphasized)
-                if (update.notes.isNotBlank()) Text(update.notes.take(600), style = MaterialTheme.typography.bodyMedium)
-            }
-            when (state) {
-                is UpdateState.Downloading -> LinearWavyProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
-                is UpdateState.Installing -> Text("Android will ask you to confirm.")
-                is UpdateState.Failed -> Text(state.message, color = MaterialTheme.colorScheme.error)
-                else -> Unit
-            }
-            if (update != null && state !is UpdateState.Downloading && state !is UpdateState.Installing) {
-                Button(onClick = {
-                    if (vm.canInstallUpdates()) {
-                        vm.installUpdate(update)
-                    } else {
-                        vm.postStatus("Allow VX Player to install apps, then come back")
-                        runCatching {
-                            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
-                        }
-                    }
-                }) { Text(if (update.sizeBytes > 0) "Update (${formatFileSize(update.sizeBytes)})" else "Update") }
-            }
-        }
-    }
-}
-
-@Composable
 private fun AskDialog(ask: Ask?, s: AppSettings, vm: HaloViewModel, onDismiss: () -> Unit) {
     val context = LocalContext.current
     when (ask) {
@@ -630,7 +600,7 @@ private fun AskDialog(ask: Ask?, s: AppSettings, vm: HaloViewModel, onDismiss: (
             vm.postStatus("API key saved")
         }
         Ask.SignIn -> SignInDialog(vm, onDismiss)
-        Ask.Reset -> ConfirmDialog("Reset all settings?", "Everything on these pages goes back to how it was at first.", "Reset", onDismiss, vm::resetSettings)
+        Ask.Reset -> ConfirmDialog("Reset all settings?", "Everything on these pages goes back to how it was at first.", "Reset", onDismiss, icon = Icons.Rounded.RestartAlt, destructive = true, onConfirm = vm::resetSettings)
         Ask.Fonts -> LongTextDialog("Font licenses", remember { context.assets.open("licenses/fonts.txt").bufferedReader().readText() }, onDismiss)
         is Ask.Crash -> LongTextDialog("Last crash", ask.text, onDismiss, "Share") {
             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, ask.text), null))

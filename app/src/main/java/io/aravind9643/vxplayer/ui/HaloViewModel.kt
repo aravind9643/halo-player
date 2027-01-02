@@ -16,7 +16,6 @@ import androidx.lifecycle.viewModelScope
 import io.aravind9643.vxplayer.HaloApplication
 import io.aravind9643.vxplayer.data.AppIconSwitcher
 import io.aravind9643.vxplayer.data.AudioSaver
-import io.aravind9643.core.update.AvailableUpdate
 import io.aravind9643.vxplayer.data.BinnedFile
 import io.aravind9643.vxplayer.data.HomeShortcuts
 import io.aravind9643.vxplayer.data.RecycleBin
@@ -85,6 +84,8 @@ data class HaloUiState(
     val selectedFolderPath: String? = null,
     val selectedPlaylistId: String? = null,
     val showPlayer: Boolean = false,
+    /** The tour, shown the first time and again from Settings. */
+    val showIntro: Boolean = false,
     val isScanning: Boolean = false,
     val hasStoragePermission: Boolean = false,
     val searchQuery: String = "",
@@ -147,6 +148,7 @@ class HaloViewModel(application: Application) : AndroidViewModel(application) {
     private val vaultStorage = repository.vaultStorage
     val player = app.player
     val updater = app.updater
+    val lock = app.lock
     val servers = repository.servers
     val tv = app.tv
     val subtitles = OpenSubtitlesClient(application)
@@ -166,6 +168,7 @@ class HaloViewModel(application: Application) : AndroidViewModel(application) {
                 hasVaultPin = vault.hasPin(),
                 hasRecoveryCode = vault.hasRecoveryCode(),
                 isBiometricEnabled = vault.isBiometricEnabled(),
+                showIntro = app.intro.shouldShow,
             ),
         ),
     )
@@ -188,6 +191,13 @@ class HaloViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (repository.settings.value.checkForUpdates) viewModelScope.launch { updater.check() }
     }
+
+    fun finishIntro() {
+        app.intro.markSeen()
+        _uiState.update { it.copy(showIntro = false) }
+    }
+
+    fun replayIntro() = _uiState.update { it.copy(showIntro = true, page = null) }
 
     fun edit(transform: (AppSettings) -> AppSettings) {
         val before = repository.settings.value
@@ -997,8 +1007,6 @@ class HaloViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun checkForUpdates() = viewModelScope.launch { updater.check() }
-    fun installUpdate(update: AvailableUpdate) = viewModelScope.launch { updater.downloadAndInstall(update) }
-    fun canInstallUpdates() = app.packageManager.canRequestPackageInstalls()
 
     // endregion
 
