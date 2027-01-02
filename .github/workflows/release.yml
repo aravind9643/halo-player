@@ -24,12 +24,12 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq samba
           mkdir -p "$RUNNER_TEMP/films"
-          sudo useradd -M halo
-          printf 'secret\nsecret\n' | sudo smbpasswd -s -a halo
-          printf '[global]\nserver min protocol = SMB2\nsmb ports = 445\n[films]\npath = %s\nread only = yes\nvalid users = halo\nforce user = %s\n' "$RUNNER_TEMP/films" "$USER" | sudo tee /etc/samba/smb.conf
+          sudo useradd -M vx
+          printf 'secret\nsecret\n' | sudo smbpasswd -s -a vx
+          printf '[global]\nserver min protocol = SMB2\nsmb ports = 445\n[films]\npath = %s\nread only = yes\nvalid users = vx\nforce user = %s\n' "$RUNNER_TEMP/films" "$USER" | sudo tee /etc/samba/smb.conf
           sudo systemctl restart smbd
-          echo "HALO_SMB_TEST=127.0.0.1:445" >> "$GITHUB_ENV"
-          echo "HALO_SMB_FOLDER=$RUNNER_TEMP/films" >> "$GITHUB_ENV"
+          echo "VX_SMB_TEST=127.0.0.1:445" >> "$GITHUB_ENV"
+          echo "VX_SMB_FOLDER=$RUNNER_TEMP/films" >> "$GITHUB_ENV"
       - name: Run unit tests
         run: |
           chmod +x gradlew

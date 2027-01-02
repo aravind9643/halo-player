@@ -82,15 +82,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import io.aravind9643.core.format.countOf
-import io.aravind9643.vxplayer.model.LibraryLayout
-import io.aravind9643.vxplayer.model.SwipeAction
-import io.aravind9643.vxplayer.model.VideoItem
-import io.aravind9643.vxplayer.model.VideoPlaylist
-import io.aravind9643.vxplayer.ui.HaloUiState
-import io.aravind9643.vxplayer.ui.HaloViewModel
 import kotlinx.coroutines.launch
+import io.aravind9643.vxplayer.app.MainUiState
+import io.aravind9643.vxplayer.app.MainViewModel
+import io.aravind9643.vxplayer.data.model.LibraryLayout
+import io.aravind9643.vxplayer.data.model.SwipeAction
+import io.aravind9643.vxplayer.data.model.VideoItem
+import io.aravind9643.vxplayer.data.model.VideoPlaylist
+import io.aravind9643.vxplayer.feature.player.components.icon
 
-fun marksOf(video: VideoItem, ui: HaloUiState, playingUri: String? = null): VideoMarks {
+fun marksOf(video: VideoItem, ui: MainUiState, playingUri: String? = null): VideoMarks {
     val record = ui.records[video.uriString]
     val ageSec = System.currentTimeMillis() / 1000 - video.dateAddedSec
     return VideoMarks(
@@ -123,8 +124,8 @@ private class SheetAction(val icon: ImageVector, val label: String, val danger: 
 @Composable
 fun VideoCollection(
     videos: List<VideoItem>,
-    ui: HaloUiState,
-    vm: HaloViewModel,
+    ui: MainUiState,
+    vm: MainViewModel,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     playlistId: String? = null,
@@ -252,8 +253,8 @@ fun VideoCollection(
 
 private fun videoActions(
     v: VideoItem,
-    ui: HaloUiState,
-    vm: HaloViewModel,
+    ui: MainUiState,
+    vm: MainViewModel,
     playlistId: String?,
     queue: List<VideoItem>,
     delete: (VideoItem) -> Unit,
@@ -313,7 +314,7 @@ private fun ActionsSheet(title: String, onDismiss: () -> Unit, actions: List<She
 }
 
 @Composable
-fun PlaylistPicker(videos: List<VideoItem>, ui: HaloUiState, vm: HaloViewModel, onDismiss: () -> Unit) {
+fun PlaylistPicker(videos: List<VideoItem>, ui: MainUiState, vm: MainViewModel, onDismiss: () -> Unit) {
     var creating by remember { mutableStateOf(false) }
     if (creating) {
         TextDialog("New playlist", "Name", "Create", onDismiss = onDismiss) {

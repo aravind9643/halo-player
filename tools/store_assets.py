@@ -1,7 +1,7 @@
 """Makes the pictures in store-assets/ and fastlane/ from the screens the tests draw.
 
 Run from the repository root, with Pillow installed:
-    ./gradlew testDebugUnitTest --tests '*HaloScreensTest.store_*'
+    ./gradlew testDebugUnitTest --tests '*ScreensTest.store_*'
     python tools/store_assets.py
 """
 import shutil

@@ -5,18 +5,6 @@ import androidx.media3.common.C
 import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
 import androidx.test.core.app.ApplicationProvider
-import io.aravind9643.vxplayer.data.network.LoginFailedException
-import io.aravind9643.vxplayer.data.network.NetworkServer
-import io.aravind9643.vxplayer.data.network.NetworkServers
-import io.aravind9643.vxplayer.data.network.ServerKind
-import io.aravind9643.vxplayer.data.network.explainNetworkError
-import io.aravind9643.vxplayer.data.network.remoteFiles
-import io.aravind9643.vxplayer.model.SubtitleCue
-import io.aravind9643.vxplayer.model.VideoItem
-import io.aravind9643.vxplayer.player.SubtitleParser
-import io.aravind9643.vxplayer.tv.Dlna
-import io.aravind9643.vxplayer.tv.MediaServer
-import io.aravind9643.vxplayer.tv.TvCaster
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -39,11 +27,24 @@ import java.net.URL
 import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
+import io.aravind9643.vxplayer.data.model.SubtitleCue
+import io.aravind9643.vxplayer.data.model.VideoItem
+import io.aravind9643.vxplayer.data.remote.cast.Dlna
+import io.aravind9643.vxplayer.data.remote.cast.MediaServer
+import io.aravind9643.vxplayer.data.remote.cast.TvCaster
+import io.aravind9643.vxplayer.data.remote.network.LoginFailedException
+import io.aravind9643.vxplayer.data.remote.network.NetworkEntry
+import io.aravind9643.vxplayer.data.remote.network.NetworkServer
+import io.aravind9643.vxplayer.data.remote.network.NetworkServers
+import io.aravind9643.vxplayer.data.remote.network.ServerKind
+import io.aravind9643.vxplayer.data.remote.network.explainNetworkError
+import io.aravind9643.vxplayer.data.remote.network.remoteFiles
+import io.aravind9643.vxplayer.feature.player.engine.SubtitleParser
 
 /** Talks to small servers in this process. Only SMB needs a real one, which the build on GitHub sets up. */
 @RunWith(RobolectricTestRunner::class)
 class NetworkTest {
-    private val app = ApplicationProvider.getApplicationContext<HaloApplication>()
+    private val app = ApplicationProvider.getApplicationContext<VxPlayerApplication>()
     private val film = ByteArray(300_000) { (it * 31 + it / 256).toByte() }
     private val sockets = CopyOnWriteArrayList<AutoCloseable>()
 
@@ -192,15 +193,15 @@ class NetworkTest {
         assertEquals("The computer does not answer. Is it on, and on the same network?", explainNetworkError(java.io.IOException(java.net.ConnectException())))
     }
 
-    /** HALO_SMB_TEST is host:port of a Samba with user halo, password secret and the share films. */
+    /** VX_SMB_TEST is host:port of a Samba with user vx, password secret and the share films. */
     @Test
     fun smb_listsAndPlays() {
-        val address = System.getenv("HALO_SMB_TEST")
+        val address = System.getenv("VX_SMB_TEST")
         assumeTrue("needs a Samba server", address != null)
-        val folder = File(System.getenv("HALO_SMB_FOLDER")!!, "Summer & sun").apply { mkdirs() }
+        val folder = File(System.getenv("VX_SMB_FOLDER")!!, "Summer & sun").apply { mkdirs() }
         File(folder, "Ünser film #1.mkv").writeBytes(film)
         File(folder, "Ünser film #1.srt").writeBytes(srt)
-        val server = NetworkServer(kind = ServerKind.SMB, host = address!!.substringBefore(':'), port = address.substringAfter(':').toInt(), path = "films", user = "halo", password = "secret")
+        val server = NetworkServer(kind = ServerKind.SMB, host = address!!.substringBefore(':'), port = address.substringAfter(':').toInt(), path = "films", user = "vx", password = "secret")
         assertTrue("the share is listed", remoteFiles(server).list("").any { it.name == "films" && it.isFolder })
         checkServer(server)
         val wrong = runCatching { remoteFiles(server.copy(password = "no")).list("films") }.exceptionOrNull()!!
@@ -233,7 +234,7 @@ class NetworkTest {
         assertFalse("hunter-two" in stored)
         assertFalse("hunter-two" in server.toString())
         assertEquals("NAS", NetworkServers(app).all.value.single { it.id == server.id }.title)
-        assertFalse("nas" in NetworkServers.uriFor(server, io.aravind9643.vxplayer.data.network.NetworkEntry("a.mkv", "x/a.mkv", false)).toString())
+        assertFalse("nas" in NetworkServers.uriFor(server, io.aravind9643.vxplayer.data.remote.network.NetworkEntry("a.mkv", "x/a.mkv", false)).toString())
     }
 
     @Test

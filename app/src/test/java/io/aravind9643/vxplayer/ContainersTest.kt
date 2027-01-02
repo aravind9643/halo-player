@@ -5,7 +5,6 @@ import androidx.media3.common.Format
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.TrackGroup
 import androidx.media3.common.Tracks
-import io.aravind9643.vxplayer.player.Containers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -13,6 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import io.aravind9643.vxplayer.feature.player.engine.Containers
 
 @RunWith(RobolectricTestRunner::class)
 class ContainersTest {

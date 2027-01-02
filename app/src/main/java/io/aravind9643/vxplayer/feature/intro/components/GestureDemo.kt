@@ -42,17 +42,17 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.aravind9643.core.format.formatDuration
-import io.aravind9643.vxplayer.model.AppSettings
-import io.aravind9643.vxplayer.ui.player.Hint
-import io.aravind9643.vxplayer.ui.player.HintOverlay
-import io.aravind9643.vxplayer.ui.player.Side
-import io.aravind9643.vxplayer.ui.player.brightnessIcon
-import io.aravind9643.vxplayer.ui.player.volumeIcon
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import io.aravind9643.vxplayer.data.model.AppSettings
+import io.aravind9643.vxplayer.feature.player.components.Hint
+import io.aravind9643.vxplayer.feature.player.components.HintOverlay
+import io.aravind9643.vxplayer.feature.player.components.Side
+import io.aravind9643.vxplayer.feature.player.components.brightnessIcon
+import io.aravind9643.vxplayer.feature.player.components.volumeIcon
 
 private const val CLIP_MS = 10 * 60_000L
 
@@ -156,5 +156,3 @@ fun GestureDemo(settings: AppSettings, modifier: Modifier = Modifier) {
         )
     }
 }
-
-private fun Modifier.matchParentSize() = this.then(Modifier.fillMaxWidth().aspectRatio(16f / 9f))

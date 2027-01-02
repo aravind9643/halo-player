@@ -18,8 +18,8 @@ import io.aravind9643.core.ui.components.InfoRow
 import io.aravind9643.core.ui.components.SwitchRow
 import io.aravind9643.core.ui.intro.Intro
 import io.aravind9643.core.ui.intro.IntroPage
+import io.aravind9643.vxplayer.data.model.AppSettings
 import io.aravind9643.vxplayer.feature.intro.components.GestureDemo
-import io.aravind9643.vxplayer.model.AppSettings
 
 /**
  * The tour VX Player opens with the first time, and again from Settings. The first page is a practice video with

@@ -34,7 +34,7 @@
         android:required="false" />
 
     <application
-        android:name=".HaloApplication"
+        android:name=".VxPlayerApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
@@ -44,7 +44,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:requestLegacyExternalStorage="true"
         android:supportsRtl="true"
-        android:theme="@style/Theme.HaloPlayer"
+        android:theme="@style/Theme.VxPlayer"
         android:usesCleartextTraffic="true">
 
         <activity
@@ -53,7 +53,7 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:supportsPictureInPicture="true"
-            android:theme="@style/Theme.HaloPlayer"
+            android:theme="@style/Theme.VxPlayer"
             android:windowSoftInputMode="adjustResize">
             <!-- Launch point for tools; the launcher itself uses the aliases below. -->
             <intent-filter>
@@ -149,12 +149,12 @@
         </activity-alias>
 
         <service
-            android:name=".tv.TvService"
+            android:name=".service.TvService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
         <service
-            android:name=".player.HaloMediaPlaybackService"
+            android:name=".service.PlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback"
             tools:ignore="ExportedService">

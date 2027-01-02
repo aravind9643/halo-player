@@ -6,9 +6,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.aravind9643.core.lock.AppLock
 import io.aravind9643.core.lock.LockScreen
 import io.aravind9643.vxplayer.feature.intro.IntroScreen
-import io.aravind9643.vxplayer.ui.HaloApp
-import io.aravind9643.vxplayer.ui.HaloUiState
-import io.aravind9643.vxplayer.ui.HaloViewModel
 
 /**
  * What the activity shows: the lock while the app is locked, the tour the first time, and otherwise the app.
@@ -16,8 +13,8 @@ import io.aravind9643.vxplayer.ui.HaloViewModel
  */
 @Composable
 fun AppRoot(
-    ui: HaloUiState,
-    vm: HaloViewModel,
+    ui: MainUiState,
+    vm: MainViewModel,
     lock: AppLock,
     isInPip: Boolean,
     onEnterPip: () -> Unit,
@@ -32,6 +29,6 @@ fun AppRoot(
             onCheckForUpdates = { on -> vm.edit { it.copy(checkForUpdates = on) } },
             onFinish = vm::finishIntro,
         )
-        else -> HaloApp(ui, vm, isInPip, onEnterPip, onRequestPermission, askBiometric)
+        else -> VxPlayerApp(ui, vm, isInPip, onEnterPip, onRequestPermission, askBiometric)
     }
 }
