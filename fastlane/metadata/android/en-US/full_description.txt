@@ -1,0 +1,16 @@
+VX Player is a free, open-source video player for the videos on your phone. It opens on your folders, works offline, and has no ads, accounts or trackers.
+
+- Hardware decoding with FFmpeg for what your phone does not support, such as Xvid, DivX, WMV, RealVideo and Flash, switchable while you watch
+- Swipe for brightness, volume and seeking, double-tap to skip, pinch to zoom, hold to speed up
+- 10-band equalizer, bass boost, night audio, audio delay and volume above 100%
+- SRT, WebVTT and fully styled ASS/SSA subtitles, two at once, with timing and online search
+- Videos on your computers and NAS over SMB, FTP and WebDAV
+- Plays on smart TVs over DLNA (no Chromecast)
+- Kids lock, and a recycle bin on Android 11 and later
+- Music player with albums, artists, playlists and cover art, which keeps playing in the background
+- Picture-in-picture, popup player and background play
+- Speed, A-B repeat, chapters, bookmarks, queue and sleep timer
+- History, favorites, playlists and a private vault behind a PIN
+- Light, dark and black themes, with Material You colors if you want them
+
+The app goes online only when you play a stream, open a server or TV you chose, search for subtitles or check for updates.

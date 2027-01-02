@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="sharedpref" path="halo_vault.xml" />
+    <exclude domain="sharedpref" path="halo_opensubtitles.xml" />
+    <exclude domain="sharedpref" path="halo_network.xml" />
+    <exclude domain="file" path="vault/" />
+</full-backup-content>

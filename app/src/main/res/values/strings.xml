@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VX Player</string>
+    <string name="notification_channel_name">Media Playback</string>
+    <string name="notification_channel_description">Controls for background audio and video playback</string>
+</resources>

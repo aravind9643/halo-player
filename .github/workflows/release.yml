@@ -1,0 +1,45 @@
+name: Release
+on:
+  push: { branches: [main], tags: ["v*"] }
+  pull_request: { branches: [main] }
+  workflow_dispatch: { inputs: { release_tag: { type: string, required: false } } }
+permissions: { contents: write }
+jobs:
+  # The network tests need a real Windows share, which the shared workflow does not start, so they run here.
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with: { java-version: "21", distribution: "temurin" }
+      - uses: android-actions/setup-android@v4
+      - name: Install the Android platform the app compiles against
+        run: |
+          set +o pipefail
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Start a Windows share to test against
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq samba
+          mkdir -p "$RUNNER_TEMP/films"
+          sudo useradd -M halo
+          printf 'secret\nsecret\n' | sudo smbpasswd -s -a halo
+          printf '[global]\nserver min protocol = SMB2\nsmb ports = 445\n[films]\npath = %s\nread only = yes\nvalid users = halo\nforce user = %s\n' "$RUNNER_TEMP/films" "$USER" | sudo tee /etc/samba/smb.conf
+          sudo systemctl restart smbd
+          echo "HALO_SMB_TEST=127.0.0.1:445" >> "$GITHUB_ENV"
+          echo "HALO_SMB_FOLDER=$RUNNER_TEMP/films" >> "$GITHUB_ENV"
+      - name: Run unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest --no-daemon
+  release:
+    needs: tests
+    uses: aravind9643/android-core/.github/workflows/android-release.yml@v1.0.0
+    with: { app-name: VX-Player, app-title: "VX Player", release-tag: "${{ inputs.release_tag }}", run-tests: false }
+    secrets:
+      keystore-base64: ${{ secrets.HALO_KEYSTORE_BASE64 }}
+      keystore-password: ${{ secrets.HALO_KEYSTORE_PASSWORD }}
+      key-alias: ${{ secrets.HALO_KEY_ALIAS }}
+      key-password: ${{ secrets.HALO_KEY_PASSWORD }}

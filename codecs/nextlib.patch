@@ -1,0 +1,645 @@
+diff --git a/ffmpeg/setup.sh b/ffmpeg/setup.sh
+index 87e58f3..929b06e 100644
+--- a/ffmpeg/setup.sh
++++ b/ffmpeg/setup.sh
+@@ -25,7 +25,6 @@ MBEDTLS_DIR=$SOURCES_DIR/mbedtls-$MBEDTLS_VERSION
+ # Configuration
+ ANDROID_ABIS="x86 x86_64 armeabi-v7a arm64-v8a"
+ ANDROID_PLATFORM=21
+-ENABLED_DECODERS="vorbis opus flac alac pcm_mulaw pcm_alaw pcm_dvd wmav2 mp2 mp3 amrnb amrwb aac ac3 eac3 dca mlp truehd h264 hevc mpeg1video mpeg2video mpeg4 wmv2 vp8 vp9 libdav1d pgssub dvdsub dvbsub"
+ JOBS=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || sysctl -n hw.physicalcpu 2>/dev/null || echo 4)
+ 
+ # Gradle supplies these; standalone callers use the same pinned versions.
+@@ -171,12 +170,6 @@ function buildAutotools() (
+ function buildFfmpeg() {
+   pushd "$FFMPEG_DIR"
+   EXTRA_BUILD_CONFIGURATION_FLAGS=""
+-  COMMON_OPTIONS=""
+-
+-  # Add enabled decoders to FFmpeg build configuration
+-  for decoder in $ENABLED_DECODERS; do
+-    COMMON_OPTIONS="${COMMON_OPTIONS} --enable-decoder=${decoder}"
+-  done
+ 
+   # Build FFmpeg for each architecture and platform
+   for ABI in $ANDROID_ABIS; do
+@@ -253,7 +246,7 @@ function buildFfmpeg() {
+       --extra-ldexeflags=-pie \
+       --disable-debug \
+       ${EXTRA_BUILD_CONFIGURATION_FLAGS} \
+-      ${COMMON_OPTIONS}
++      --enable-decoders
+ 
+     # Build FFmpeg
+     echo "Building FFmpeg for $ARCH..."
+diff --git a/media3ext/src/androidTest/java/io/github/anilbeesetti/nextlib/media3ext/OldFormatsTest.kt b/media3ext/src/androidTest/java/io/github/anilbeesetti/nextlib/media3ext/OldFormatsTest.kt
+new file mode 100644
+index 0000000..093d658
+--- /dev/null
++++ b/media3ext/src/androidTest/java/io/github/anilbeesetti/nextlib/media3ext/OldFormatsTest.kt
+@@ -0,0 +1,184 @@
++package io.github.anilbeesetti.nextlib.media3ext
++
++import android.graphics.Bitmap
++import android.graphics.Color
++import android.graphics.ImageFormat
++import android.graphics.PixelFormat
++import android.media.Image
++import android.media.ImageReader
++import android.os.Handler
++import android.os.Looper
++import android.os.SystemClock
++import androidx.media3.common.C
++import androidx.media3.common.MediaItem
++import androidx.media3.common.PlaybackException
++import androidx.media3.common.Player
++import androidx.media3.common.util.UnstableApi
++import androidx.media3.datasource.DefaultDataSource
++import androidx.media3.decoder.DecoderException
++import androidx.media3.exoplayer.DefaultRenderersFactory
++import androidx.media3.exoplayer.ExoPlayer
++import androidx.media3.exoplayer.analytics.AnalyticsListener
++import androidx.test.platform.app.InstrumentationRegistry
++import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegMediaSourceFactory
++import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
++import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.SubtitleRenderingMode
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import java.io.File
++
++/** Plays every file in assets/old through the FFmpeg extractor: start, picture, sound, seek, play on. */
++@UnstableApi
++class OldFormatsTest {
++    private val instrumentation = InstrumentationRegistry.getInstrumentation()
++
++    private class Seen {
++        var video = ""
++        var audio = ""
++        var frames = 0
++        var ready = false
++        var ended = false
++        var error: PlaybackException? = null
++        var hasVideo = false
++        var hasAudio = false
++        var colors = 0
++        var picture: Bitmap? = null
++        var trouble = ""
++    }
++
++    private fun <T> main(block: () -> T): T {
++        var result: T? = null
++        instrumentation.runOnMainSync { result = block() }
++        @Suppress("UNCHECKED_CAST") return result as T
++    }
++
++    private fun Image.toBitmap(): Bitmap {
++        if (format == PixelFormat.RGBA_8888) {
++            val whole = Bitmap.createBitmap(planes[0].rowStride / 4, height, Bitmap.Config.ARGB_8888)
++            whole.copyPixelsFromBuffer(planes[0].buffer)
++            return Bitmap.createBitmap(whole, 0, 0, width, height)
++        }
++        fun at(plane: Int, x: Int, y: Int) = planes[plane].run { buffer.get(y * rowStride + x * pixelStride).toInt() and 0xFF }
++        val colors = IntArray(width * height) { i ->
++            val x = i % width
++            val y = i / width
++            val l = 1.164f * (at(0, x, y) - 16)
++            val u = at(1, x / 2, y / 2) - 128
++            val v = at(2, x / 2, y / 2) - 128
++            Color.rgb((l + 1.596f * v).toInt().coerceIn(0, 255), (l - 0.392f * u - 0.813f * v).toInt().coerceIn(0, 255), (l + 2.017f * u).toInt().coerceIn(0, 255))
++        }
++        return Bitmap.createBitmap(colors, width, height, Bitmap.Config.ARGB_8888)
++    }
++
++    @Test
++    fun playsThemAll() {
++        val names = instrumentation.context.assets.list("old")!!.sorted()
++        assertTrue(names.isNotEmpty())
++        val out = File(instrumentation.context.filesDir, "report.txt")
++        out.delete()
++        // Written line by line, so a crash shows which file caused it.
++        val report = names.map { name ->
++            out.appendText("$name: ")
++            val result = runCatching { play(name) }.getOrElse { "FAIL $it" }
++            out.appendText(result + "\n")
++            name to result
++        }
++        assertTrue(report.toString(), report.none { it.second.startsWith("FAIL") })
++    }
++
++    /** FFmpeg hands over RGB pictures and device decoders YUV ones; the surface has to be made for one of them. */
++    private fun play(name: String): String {
++        val first = play(name, PixelFormat.RGBA_8888)
++        return if ("buffer format" in first) play(name, ImageFormat.YUV_420_888) else first
++    }
++
++    private fun play(name: String, pixels: Int): String {
++        val context = instrumentation.context
++        val seen = Seen()
++        val reader = ImageReader.newInstance(320, 240, pixels, 3)
++        reader.setOnImageAvailableListener({ r ->
++            runCatching {
++                r.acquireLatestImage()?.use { image ->
++                    seen.frames++
++                    // Every frame is counted; a few are enough to look at.
++                    if (seen.frames % 4 == 1) {
++                        val bitmap = image.toBitmap()
++                        val colors = HashSet<Int>()
++                        for (y in 0 until bitmap.height step 5) for (x in 0 until bitmap.width step 5) colors += bitmap.getPixel(x, y) and 0xF8F8F8
++                        if (colors.size >= seen.colors) {
++                            seen.colors = colors.size
++                            seen.picture = bitmap
++                        }
++                    }
++                }
++            }.onFailure { seen.trouble = it.toString() }
++        }, Handler(Looper.getMainLooper()))
++        val player = main {
++            ExoPlayer.Builder(context)
++                .setRenderersFactory(NextRenderersFactory(context).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
++                .build().apply {
++                    addListener(object : Player.Listener {
++                        override fun onPlayerError(error: PlaybackException) { seen.error = error }
++                        override fun onPlaybackStateChanged(state: Int) {
++                            if (state == Player.STATE_READY) seen.ready = true
++                            if (state == Player.STATE_ENDED) seen.ended = true
++                        }
++                    })
++                    addAnalyticsListener(object : AnalyticsListener {
++                        override fun onVideoDecoderInitialized(e: AnalyticsListener.EventTime, n: String, t: Long, d: Long) { seen.video = n }
++                        override fun onAudioDecoderInitialized(e: AnalyticsListener.EventTime, n: String, t: Long, d: Long) { seen.audio = n }
++                    })
++                    setVideoSurface(reader.surface)
++                    val item = MediaItem.fromUri("asset:///old/$name")
++                    setMediaSource(FfmpegMediaSourceFactory(DefaultDataSource.Factory(context)).createMediaSource(item, SubtitleRenderingMode.MEDIA3))
++                    prepare()
++                    play()
++                }
++        }
++        fun wait(ms: Long, done: () -> Boolean): Boolean {
++            val end = SystemClock.elapsedRealtime() + ms
++            while (SystemClock.elapsedRealtime() < end) {
++                if (main { seen.error != null || done() }) return seen.error == null
++                SystemClock.sleep(30)
++            }
++            return false
++        }
++        try {
++            val started = SystemClock.elapsedRealtime()
++            val played = wait(12_000) { seen.ended || player.currentPosition > 1_200 }
++            val took = SystemClock.elapsedRealtime() - started
++            val before = main { player.currentPosition }
++            val length = main { player.duration }
++            main {
++                seen.hasVideo = player.currentTracks.containsType(C.TRACK_TYPE_VIDEO)
++                seen.hasAudio = player.currentTracks.containsType(C.TRACK_TYPE_AUDIO)
++            }
++            val framesBefore = seen.frames
++            // Some films open in black.
++            if (played && main { seen.hasVideo && seen.colors < 20 }) wait(15_000) { seen.ended || seen.colors >= 20 }
++            var sought = "no-seek"
++            if (played && length > 2_500) {
++                val target = length / 2
++                main { seen.ended = false; player.seekTo(target) }
++                val ok = wait(10_000) { player.playbackState != Player.STATE_BUFFERING && (seen.ended || player.currentPosition > target + 400) }
++                sought = if (ok) "seek-ok" else "FAIL-seek"
++            }
++            val facts = "pos=$before/$length in ${took}ms video=${seen.video} audio=${seen.audio} frames=$framesBefore colors=${seen.colors} $sought ${seen.trouble}"
++            val cause = seen.error?.let { generateSequence<Throwable>(it) { e -> e.cause }.joinToString(" < ") }
++            val bad = when {
++                cause != null -> cause
++                !played -> "did not play"
++                sought.startsWith("FAIL") -> sought
++                seen.hasVideo && (framesBefore < 5 || seen.colors < 20) -> "no real picture"
++                name.startsWith("v-") && !seen.hasVideo -> "no video track"
++                seen.hasAudio && seen.audio.isEmpty() && !seen.hasVideo -> "no sound"
++                else -> null
++            }
++            seen.picture?.let { p -> File(context.filesDir, "$name.png").outputStream().use { p.compress(Bitmap.CompressFormat.PNG, 90, it) } }
++            return if (bad == null) "OK $facts" else "FAIL $bad | $facts"
++        } finally {
++            main { player.release() }
++            reader.close()
++        }
++    }
++}
+diff --git a/media3ext/src/main/cpp/ffaudio.cpp b/media3ext/src/main/cpp/ffaudio.cpp
+index 97764c5..f62872b 100644
+--- a/media3ext/src/main/cpp/ffaudio.cpp
++++ b/media3ext/src/main/cpp/ffaudio.cpp
+@@ -85,16 +85,11 @@ AVCodecContext *createContext(JNIEnv *env, AVCodec *codec, jbyteArray extraData,
+     context->request_sample_fmt =
+             outputFloat ? OUTPUT_FORMAT_PCM_FLOAT : OUTPUT_FORMAT_PCM_16BIT;
+     if (extraData) {
+-        jsize size = env->GetArrayLength(extraData);
+-        context->extradata_size = size;
+-        context->extradata =
+-                (uint8_t *) av_mallocz(size + AV_INPUT_BUFFER_PADDING_SIZE);
+-        if (!context->extradata) {
++        if (!setExtraData(env, context, extraData)) {
+             LOGE("Failed to allocate extra data.");
+             releaseContext(context);
+             return nullptr;
+         }
+-        env->GetByteArrayRegion(extraData, 0, size, (jbyte *) context->extradata);
+     }
+     if (rawSampleRate > 0 && rawChannelCount > 0) {
+         context->sample_rate = rawSampleRate;
+diff --git a/media3ext/src/main/cpp/ffcommon.cpp b/media3ext/src/main/cpp/ffcommon.cpp
+index 4254dc9..f765016 100644
+--- a/media3ext/src/main/cpp/ffcommon.cpp
++++ b/media3ext/src/main/cpp/ffcommon.cpp
+@@ -1,5 +1,6 @@
+ 
+ #include "ffcommon.h"
++#include <cstring>
+ 
+ #define LOG_TAG "ffmpeg_jni"
+ #define LOGE(...) \
+@@ -23,6 +24,33 @@ void releaseContext(AVCodecContext *context) {
+     avcodec_free_context(&context);
+ }
+ 
++/**
++ * Sets the codec's extra data. Data from the FFmpeg extractor for a format named by its decoder starts with a header
++ * of container parameters, which some of these decoders cannot do without.
++ */
++bool setExtraData(JNIEnv *env, AVCodecContext *context, jbyteArray extraData) {
++    const jsize size = env->GetArrayLength(extraData);
++    auto *data = static_cast<uint8_t *>(av_mallocz(size + AV_INPUT_BUFFER_PADDING_SIZE));
++    if (!data) return false;
++    env->GetByteArrayRegion(extraData, 0, size, reinterpret_cast<jbyte *>(data));
++    int header = 0;
++    if (size >= kParameterHeaderSize && AV_RL32(data) == kParameterMagic) {
++        header = kParameterHeaderSize;
++        context->codec_tag = AV_RL32(data + 4);
++        context->bits_per_coded_sample = static_cast<int>(AV_RL32(data + 8));
++        context->block_align = static_cast<int>(AV_RL32(data + 12));
++        memmove(data, data + header, size - header);
++        memset(data + size - header, 0, header);
++    }
++    if (size == header) {
++        av_free(data);
++        return true;
++    }
++    context->extradata = data;
++    context->extradata_size = size - header;
++    return true;
++}
++
+ /**
+ * Returns the AVCodec with the specified name, or NULL if it is not available.
+ */
+diff --git a/media3ext/src/main/cpp/ffcommon.h b/media3ext/src/main/cpp/ffcommon.h
+index 36f32b2..93d4b68 100644
+--- a/media3ext/src/main/cpp/ffcommon.h
++++ b/media3ext/src/main/cpp/ffcommon.h
+@@ -30,4 +30,14 @@ AVCodec *getCodecByName(JNIEnv *env, jstring codecName);
+  */
+ void logError(const char *functionName, int errorNumber);
+ 
++extern "C" {
++#include <libavutil/intreadwrite.h>
++}
++
++// "FFx1", codec tag, bits per coded sample and block alignment, each little endian.
++constexpr uint32_t kParameterMagic = 0x31784646;
++constexpr int kParameterHeaderSize = 16;
++
++bool setExtraData(JNIEnv *env, AVCodecContext *context, jbyteArray extraData);
++
+ #endif //NEXTPLAYER_FFCOMMON_H
+diff --git a/media3ext/src/main/cpp/ffextractor.cpp b/media3ext/src/main/cpp/ffextractor.cpp
+index 31d23a7..f5b2513 100644
+--- a/media3ext/src/main/cpp/ffextractor.cpp
++++ b/media3ext/src/main/cpp/ffextractor.cpp
+@@ -7,6 +7,7 @@
+ #include <cstring>
+ #include <vector>
+ extern "C" {
++#include <libavcodec/avcodec.h>
+ #include <libavformat/avformat.h>
+ #include <libavutil/avutil.h>
+ #include <libavutil/display.h>
+@@ -16,6 +17,8 @@ extern "C" {
+ #include <libavutil/mastering_display_metadata.h>
+ }
+ 
++#include "ffcommon.h"
++
+ namespace {
+ constexpr int kBufferSize = 64 * 1024;
+ constexpr int kMaxPacket = 32 * 1024 * 1024;
+@@ -390,7 +393,7 @@ Java_io_github_anilbeesetti_nextlib_media3ext_ffdecoder_FfmpegProgressiveMediaEx
+     d->format->max_streams = 128;
+     AVDictionary *options = nullptr;
+     // Only self-contained containers; no playlists or demuxer-created external network/file reads.
+-    av_dict_set(&options, "format_whitelist", "mov,matroska,webm,mpeg,mpegts,avi,asf,flv,ogg,wav,aiff,au,mp3,aac,flac,h264,hevc,ivf", 0);
++    av_dict_set(&options, "format_whitelist", "mov,matroska,webm,mpeg,mpegts,avi,asf,flv,ogg,wav,aiff,au,mp3,aac,flac,h264,hevc,ivf,rm,mxf,nut,wtv,dv,ape,tta,wv,mpc,mpc8,tak,dsf,caf,w64,amr,ac3,eac3,dts,truehd,mpegvideo,m4v,h263,vc1,vc1test,mjpeg,nuv,nsv,roq,smk,bink,gxf,swf,ea,4xm,flic,film_cpk,viv", 0);
+     av_dict_set(&options, "protocol_whitelist", "none", 0);
+     int result = avformat_open_input(&d->format, nullptr, nullptr, &options);
+     av_dict_free(&options);
+@@ -429,19 +432,38 @@ Java_io_github_anilbeesetti_nextlib_media3ext_ffdecoder_FfmpegProgressiveMediaEx
+             fail(env, "HDR metadata is not supported by FFmpeg extraction; use HW"); break;
+         }
+         const char *type = mime(p->codec_id);
++        // Xvid and DivX files carry no setup data and use features that device decoders stumble over.
++        if (p->codec_id == AV_CODEC_ID_MPEG4 &&
++            (p->extradata_size <= 0 || (p->codec_tag && p->codec_tag != MKTAG('m', 'p', '4', 'v')))) type = nullptr;
++        // What AVI and WAV store next to MP3 is no setup data either, and device decoders reject it.
++        const int extraSize = p->codec_id == AV_CODEC_ID_MP3 ? 0 : p->extradata_size;
++        char named[96];
++        const bool namedByDecoder = !type;
+         if (!type) {
+-            if (p->codec_type == AVMEDIA_TYPE_AUDIO || p->codec_type == AVMEDIA_TYPE_VIDEO) {
+-                fail(env, avcodec_get_name(p->codec_id)); break;
+-            }
+-            continue;
++            // A track nobody can decode must not keep the others from playing.
++            if (p->codec_type != AVMEDIA_TYPE_AUDIO && p->codec_type != AVMEDIA_TYPE_VIDEO) continue;
++            const AVCodec *decoder = avcodec_find_decoder(p->codec_id);
++            if (!decoder) continue;
++            snprintf(named, sizeof(named), "%s/x-ffmpeg-%s",
++                     p->codec_type == AVMEDIA_TYPE_VIDEO ? "video" : "audio", decoder->name);
++            type = named;
+         }
+         if (p->extradata_size < 0 || p->extradata_size > 1024 * 1024) {
+             fail(env, "Oversized codec initialization data"); break;
+         }
+         jstring jmime = env->NewStringUTF(type);
+-        jbyteArray extra = env->NewByteArray(p->extradata_size);
++        const int header = namedByDecoder ? kParameterHeaderSize : 0;
++        jbyteArray extra = env->NewByteArray(header + extraSize);
+         if (!jmime || !extra) break;
+-        if (p->extradata_size) env->SetByteArrayRegion(extra, 0, p->extradata_size, reinterpret_cast<jbyte *>(p->extradata));
++        if (header) {
++            uint8_t parameters[kParameterHeaderSize];
++            AV_WL32(parameters, kParameterMagic);
++            AV_WL32(parameters + 4, p->codec_tag);
++            AV_WL32(parameters + 8, p->bits_per_coded_sample);
++            AV_WL32(parameters + 12, p->block_align);
++            env->SetByteArrayRegion(extra, 0, header, reinterpret_cast<jbyte *>(parameters));
++        }
++        if (extraSize) env->SetByteArrayRegion(extra, header, extraSize, reinterpret_cast<jbyte *>(p->extradata));
+         AVDictionaryEntry *language = av_dict_get(stream->metadata, "language", nullptr, 0);
+         bool validLanguage = language && strnlen(language->value, 36) < 36;
+         if (validLanguage) {
+@@ -495,6 +517,12 @@ Java_io_github_anilbeesetti_nextlib_media3ext_ffdecoder_FfmpegProgressiveMediaEx
+     d->env = env;
+     av_packet_unref(d->packet);
+     int result = av_read_frame(d->format, d->packet);
++    // A damaged stretch is skipped. Damage that runs into the end of the file is its end.
++    for (int tries = 0; result == AVERROR_INVALIDDATA && tries < 200 && !env->ExceptionCheck(); tries++) {
++        if (avio_feof(d->io)) return false;
++        av_packet_unref(d->packet);
++        result = av_read_frame(d->format, d->packet);
++    }
+     if (env->ExceptionCheck()) return false;
+     if (result == AVERROR_EOF) return false;
+     if (result < 0) { fail(env, "Cannot read FFmpeg packet", result); return false; }
+@@ -552,6 +580,16 @@ Java_io_github_anilbeesetti_nextlib_media3ext_ffdecoder_FfmpegProgressiveMediaEx
+         std::strcmp(d->format->iformat->name, "mpegts") == 0
+         ? seekMpegTsVideo(d, streamIndex, timeUs)
+         : av_seek_frame(d->format, streamIndex, timestamp, AVSEEK_FLAG_BACKWARD);
++    // Files without an index. Take any frame near the time, or else guess the place from the file's length.
++    if (result < 0 && !env->ExceptionCheck()) {
++        result = av_seek_frame(d->format, streamIndex, timestamp, AVSEEK_FLAG_BACKWARD | AVSEEK_FLAG_ANY);
++    }
++    if (result < 0 && !env->ExceptionCheck()) {
++        const int64_t size = avio_size(d->io);
++        const int64_t place = size > 0 && d->format->duration > 0
++            ? av_rescale(size, std::min<int64_t>(timeUs, d->format->duration), d->format->duration) : 0;
++        result = av_seek_frame(d->format, streamIndex, place, AVSEEK_FLAG_BYTE);
++    }
+     if (result < 0) fail(env, "Cannot seek FFmpeg container", result);
+     else std::fill(d->trueHdClocks.begin(), d->trueHdClocks.end(), TrueHdClock{});
+ }
+diff --git a/media3ext/src/main/cpp/ffvideo.cpp b/media3ext/src/main/cpp/ffvideo.cpp
+index 680829a..57dd430 100644
+--- a/media3ext/src/main/cpp/ffvideo.cpp
++++ b/media3ext/src/main/cpp/ffvideo.cpp
+@@ -87,6 +87,18 @@ static int GetOutputColorspace(AVColorSpace colorspace) {
+     }
+ }
+ 
++// Modern formats always come with presentation times.
++static bool UsesDecodeTimes(AVCodecID id) {
++    switch (id) {
++        case AV_CODEC_ID_H264:
++        case AV_CODEC_ID_HEVC:
++        case AV_CODEC_ID_VP8:
++        case AV_CODEC_ID_VP9:
++        case AV_CODEC_ID_AV1: return false;
++        default: return true;
++    }
++}
++
+ struct ScaleContext {
+     ~ScaleContext() {
+         sws_freeContext(context);
+@@ -209,7 +221,9 @@ struct ScaleContext {
+     }
+ 
+     SwsContext *Get(const AVFrame *frame, AVPixelFormat output_format) {
+-        const int colorspace = GetOutputColorspace(frame->colorspace);
++        // Old formats rarely say which matrix they use. At these sizes it is the standard-definition one.
++        const int colorspace = frame->colorspace == AVCOL_SPC_UNSPECIFIED && frame->height <= 576
++                ? 1 : GetOutputColorspace(frame->colorspace);
+         const int matrix = colorspace == 1 ? SWS_CS_ITU601 :
+                 colorspace == 3 ? SWS_CS_BT2020 : SWS_CS_ITU709;
+         const int full_range = frame->color_range == AVCOL_RANGE_JPEG;
+@@ -280,7 +294,7 @@ struct JniContext {
+                 logError("av_frame_alloc", AVERROR(ENOMEM));
+                 return VIDEO_DECODER_ERROR_OTHER;
+             }
+-            result = avcodec_receive_frame(codecContext, frame);
++            result = ReceiveIntact(frame);
+             if (result < 0) {
+                 av_frame_free(&frame);
+                 // FFmpeg 6's VP9 filter can consume hidden alt-ref frames without
+@@ -301,6 +315,15 @@ struct JniContext {
+         return VIDEO_DECODER_SUCCESS;
+     }
+ 
++    // A picture too damaged to decode is left out; the ones after it still play.
++    int ReceiveIntact(AVFrame *frame) {
++        int result = avcodec_receive_frame(codecContext, frame);
++        for (int tries = 0; result == AVERROR_INVALIDDATA && tries < 200; tries++) {
++            result = avcodec_receive_frame(codecContext, frame);
++        }
++        return result;
++    }
++
+     int ReceiveFrame(AVFrame **frame) {
+         if (!pendingFrames.empty()) {
+             *frame = pendingFrames.front();
+@@ -308,7 +331,7 @@ struct JniContext {
+             return 0;
+         }
+         *frame = av_frame_alloc();
+-        return *frame ? avcodec_receive_frame(codecContext, *frame) : AVERROR(ENOMEM);
++        return *frame ? ReceiveIntact(*frame) : AVERROR(ENOMEM);
+     }
+ 
+     void ReleaseSurface(JNIEnv *env) {
+@@ -373,14 +396,10 @@ JniContext *createVideoContext(JNIEnv *env,
+     jniContext->codecContext = codecContext;
+ 
+     if (extraData) {
+-        jsize size = env->GetArrayLength(extraData);
+-        codecContext->extradata_size = size;
+-        codecContext->extradata = (uint8_t *) av_mallocz(size + AV_INPUT_BUFFER_PADDING_SIZE);
+-        if (!codecContext->extradata) {
++        if (!setExtraData(env, codecContext, extraData)) {
+             LOGE("Failed to allocate extradata.");
+             return nullptr;
+         }
+-        env->GetByteArrayRegion(extraData, 0, size, (jbyte *) codecContext->extradata);
+     }
+ 
+     if (width > 0 && height > 0) {
+@@ -553,6 +572,8 @@ Java_io_github_anilbeesetti_nextlib_media3ext_ffdecoder_FfmpegVideoDecoder_ffmpe
+     packet.data = inputBuffer;
+     packet.size = length;
+     packet.pts = input_time;
++    // AVI, ASF and RealMedia only tell when to decode a frame. With both set, FFmpeg finds out which one is usable.
++    if (UsesDecodeTimes(jniContext->codecContext->codec_id)) packet.dts = input_time;
+ 
+     // Queue input data.
+     int result = jniContext->SendPacket(&packet);
+@@ -583,6 +604,10 @@ Java_io_github_anilbeesetti_nextlib_media3ext_ffdecoder_FfmpegVideoDecoder_ffmpe
+         return VIDEO_DECODER_ERROR_OTHER;
+     }
+ 
++    if (UsesDecodeTimes(jniContext->codecContext->codec_id) && frame->best_effort_timestamp != AV_NOPTS_VALUE) {
++        frame->pts = frame->best_effort_timestamp;
++    }
++
+     if (jniContext->hdr10) {
+         if (frame->color_primaries == AVCOL_PRI_UNSPECIFIED) frame->color_primaries = AVCOL_PRI_BT2020;
+         if (frame->colorspace == AVCOL_SPC_UNSPECIFIED) frame->colorspace = AVCOL_SPC_BT2020_NCL;
+diff --git a/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegAudioDecoder.java b/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegAudioDecoder.java
+index 1b8e051..3738f47 100644
+--- a/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegAudioDecoder.java
++++ b/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegAudioDecoder.java
+@@ -178,8 +178,8 @@ final class FfmpegAudioDecoder
+       case MimeTypes.AUDIO_AAC, MimeTypes.AUDIO_OPUS, "audio/x-ms-wmav2" -> initializationData.get(0);
+       case MimeTypes.AUDIO_ALAC -> getAlacExtraData(initializationData);
+       case MimeTypes.AUDIO_VORBIS -> getVorbisExtraData(initializationData);
+-      // Other codecs do not require extra data.
+-      default -> null;
++      // Other codecs do not require extra data, unless the FFmpeg extractor supplied it.
++      default -> FfmpegLibrary.isNamedByDecoder(mimeType) ? initializationData.get(0) : null;
+     };
+   }
+ 
+diff --git a/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegLibrary.java b/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegLibrary.java
+index f6d2ee4..35cd32b 100644
+--- a/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegLibrary.java
++++ b/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegLibrary.java
+@@ -30,8 +30,15 @@ public final class FfmpegLibrary {
+   private static @MonotonicNonNull String version;
+   private static int inputBufferPaddingSize = C.LENGTH_UNSET;
+ 
++  private static final String DECODER_PREFIX = "x-ffmpeg-";
++
+   private FfmpegLibrary() {}
+ 
++  /** True for formats without a MIME type of their own, which the FFmpeg extractor names after their decoder. */
++  /* package */ static boolean isNamedByDecoder(String mimeType) {
++    return mimeType.startsWith(DECODER_PREFIX, mimeType.indexOf('/') + 1);
++  }
++
+   /**
+    * Override the names of the FFmpeg native libraries. If an application wishes to call this
+    * method, it must do so before calling any other method defined by this class, and before
+@@ -100,6 +107,9 @@ public final class FfmpegLibrary {
+    */
+   @Nullable
+   /* package */ static String getCodecName(String mimeType) {
++    if (isNamedByDecoder(mimeType)) {
++      return mimeType.substring(mimeType.indexOf('/') + 1 + DECODER_PREFIX.length());
++    }
+     return switch (mimeType) {
+       // Audio codecs
+       case "audio/x-ms-wmav2" -> "wmav2";
+@@ -126,6 +136,10 @@ public final class FfmpegLibrary {
+       case MimeTypes.VIDEO_MPEG -> "mpeg1video";
+       case MimeTypes.VIDEO_MP4V -> "mpeg4";
+       case "video/x-ms-wmv2" -> "wmv2";
++      case MimeTypes.VIDEO_H263 -> "h263";
++      case MimeTypes.VIDEO_MP42 -> "msmpeg4v2";
++      case MimeTypes.VIDEO_MP43 -> "msmpeg4";
++      case MimeTypes.VIDEO_MJPEG -> "mjpeg";
+       case MimeTypes.VIDEO_MPEG2 -> "mpeg2video";
+       case MimeTypes.VIDEO_VP8 -> "vp8";
+       case MimeTypes.VIDEO_VP9 -> "vp9";
+diff --git a/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegMediaSourceFactory.kt b/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegMediaSourceFactory.kt
+index ccfea42..16d3d2b 100644
+--- a/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegMediaSourceFactory.kt
++++ b/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegMediaSourceFactory.kt
+@@ -8,6 +8,7 @@ import androidx.media3.exoplayer.source.MergingMediaSource
+ import androidx.media3.exoplayer.source.ClippingMediaSource
+ import androidx.media3.common.util.UnstableApi
+ import androidx.media3.datasource.DataSource
++import androidx.media3.datasource.DataSourceException
+ import androidx.media3.datasource.DataSpec
+ import androidx.media3.datasource.TransferListener
+ import androidx.media3.exoplayer.source.MediaSource
+@@ -82,10 +83,12 @@ internal class ReopeningDataSource(private val delegate: DataSource) : DataSourc
+     var length = C.LENGTH_UNSET.toLong()
+         private set
+     private var opened = false
++    private var pastEnd = false
+ 
+     override fun open(dataSpec: DataSpec): Long {
+         request = dataSpec
+         position = dataSpec.position
++        pastEnd = false
+         opened = true
+         val remaining = delegate.open(dataSpec)
+         end = if (dataSpec.length == C.LENGTH_UNSET.toLong()) C.LENGTH_UNSET.toLong()
+@@ -96,7 +99,7 @@ internal class ReopeningDataSource(private val delegate: DataSource) : DataSourc
+     }
+ 
+     override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+-        if (length == 0) 0 else if (end != C.LENGTH_UNSET.toLong() && position == end) C.RESULT_END_OF_INPUT
++        if (length == 0) 0 else if (pastEnd) C.RESULT_END_OF_INPUT else if (end != C.LENGTH_UNSET.toLong() && position == end) C.RESULT_END_OF_INPUT
+         else delegate.read(buffer, offset, length).also { if (it > 0) position += it }
+ 
+     fun seek(offset: Long): Long {
+@@ -106,12 +109,19 @@ internal class ReopeningDataSource(private val delegate: DataSource) : DataSourc
+         if (offset == position) return position
+         close()
+         position = offset
++        pastEnd = false
+         if (end != C.LENGTH_UNSET.toLong() && offset == end) return position
+         val spec = request.buildUpon().setPosition(offset).setLength(
+             if (end == C.LENGTH_UNSET.toLong()) C.LENGTH_UNSET.toLong() else end - offset,
+         ).build()
+         opened = true
+-        delegate.open(spec)
++        try {
++            delegate.open(spec)
++        } catch (e: IOException) {
++            // A file cut short still names an index behind its end. That is the end, not a failure.
++            if (!DataSourceException.isCausedByPositionOutOfRange(e)) throw e
++            pastEnd = true
++        }
+         return position
+     }
+ 
+diff --git a/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegVideoDecoder.java b/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegVideoDecoder.java
+index e23ccca..8ad05c9 100644
+--- a/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegVideoDecoder.java
++++ b/media3ext/src/main/java/io/github/anilbeesetti/nextlib/media3ext/ffdecoder/FfmpegVideoDecoder.java
+@@ -116,8 +116,8 @@ final class FfmpegVideoDecoder extends
+                 return initializationData.get(0);
+             }
+             default -> {
+-                // Other codecs do not require extra data.
+-                return null;
++                // Other codecs do not require extra data, unless the FFmpeg extractor supplied it.
++                return FfmpegLibrary.isNamedByDecoder(mimeType) ? initializationData.get(0) : null;
+             }
+         }
+     }
