@@ -108,7 +108,7 @@ data class Bookmark(val positionMs: Long, val label: String)
 @Immutable
 data class ChapterMark(val startMs: Long, val endMs: Long, val title: String)
 
-/** Everything Halo remembers about one video. */
+/** Everything VX Player remembers about one video. */
 @Immutable
 data class VideoRecord(
     val uri: String,
