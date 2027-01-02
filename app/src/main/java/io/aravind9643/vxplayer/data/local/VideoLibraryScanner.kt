@@ -36,7 +36,6 @@ object VideoLibraryScanner {
 
         val projection = buildList {
             add(MediaStore.Video.Media._ID)
-            add(MediaStore.Video.Media.TITLE)
             add(MediaStore.Video.Media.DISPLAY_NAME)
             add(MediaStore.Video.Media.DURATION)
             add(MediaStore.Video.Media.SIZE)
@@ -66,7 +65,6 @@ object VideoLibraryScanner {
                 sortOrder,
             )?.use { cursor ->
                 val idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
-                val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.TITLE)
                 val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
                 val durCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
                 val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
@@ -87,8 +85,9 @@ object VideoLibraryScanner {
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idCol)
                     val displayName = cursor.getString(nameCol)?.takeIf { it.isNotBlank() } ?: "Video $id"
-                    val title = cursor.getString(titleCol)?.takeIf { it.isNotBlank() }
-                        ?: displayName.substringBeforeLast('.')
+                    // The file name, not TITLE: TITLE keeps the old name (or embedded metadata) after a file
+                    // manager renames the file, so the library would show a name the person no longer sees.
+                    val title = displayName.substringBeforeLast('.').ifBlank { displayName }
                     val duration = cursor.getLong(durCol).coerceAtLeast(0L)
                     val size = cursor.getLong(sizeCol).coerceAtLeast(0L)
                     val width = cursor.getInt(widthCol).coerceAtLeast(0)

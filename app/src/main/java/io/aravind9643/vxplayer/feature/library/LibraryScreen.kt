@@ -21,6 +21,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.Role
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -100,6 +101,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -207,10 +209,14 @@ fun LibraryScreen(ui: MainUiState, vm: MainViewModel, onRequestPermission: () ->
                 return@Box
             }
             val pull = rememberPullToRefreshState()
+            // A scan often takes a split second, so the indicator would only flash. Keep it long enough to read.
+            var pulled by remember { mutableStateOf(false) }
+            LaunchedEffect(pulled) { if (pulled) { delay(1_200); pulled = false } }
+            val refreshing = ui.isScanning || pulled
             PullToRefreshBox(
-                isRefreshing = ui.isScanning, onRefresh = vm::scanLibrary, state = pull,
+                isRefreshing = refreshing, onRefresh = { pulled = true; vm.scanLibrary() }, state = pull,
                 indicator = {
-                    PullToRefreshDefaults.LoadingIndicator(pull, ui.isScanning, Modifier.align(Alignment.TopCenter))
+                    PullToRefreshDefaults.LoadingIndicator(pull, refreshing, Modifier.align(Alignment.TopCenter))
                 },
             ) {
                 val padding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)

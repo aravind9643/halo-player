@@ -7,6 +7,9 @@ import android.content.ContentValues
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -60,6 +63,7 @@ import io.aravind9643.vxplayer.data.remote.network.NetworkServers
 import io.aravind9643.vxplayer.data.remote.network.explainNetworkError
 import io.aravind9643.vxplayer.data.model.SavedStream
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as VxPlayerApplication
@@ -95,7 +99,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
+    /** Rescans when videos are added, removed or renamed elsewhere, such as in a file manager. */
+    private var rescan: Job? = null
+    private val mediaObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            rescan?.cancel()
+            // A rename or copy sends a burst of changes; wait for it to settle.
+            rescan = viewModelScope.launch { delay(800); scanLibrary() }
+        }
+    }
+
     init {
+        app.contentResolver.registerContentObserver(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, mediaObserver)
         viewModelScope.launch {
             repository.settings.collect { s -> _uiState.update { recompute(it.copy(settings = s)) } }
         }
@@ -935,6 +950,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearStatus() = _uiState.update { it.copy(statusMessage = null) }
 
     override fun onCleared() {
+        app.contentResolver.unregisterContentObserver(mediaObserver)
         val state = player.state.value
         if (!state.isBackgroundAudio && !state.isPopup) player.close()
         repository.flush()
