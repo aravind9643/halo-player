@@ -36,7 +36,7 @@ jobs:
           ./gradlew testDebugUnitTest --no-daemon
   release:
     needs: tests
-    uses: aravind9643/android-core/.github/workflows/android-release.yml@v1.0.0
+    uses: aravind9643/android-core/.github/workflows/android-release.yml@v1.1.0
     with: { app-name: VX-Player, app-title: "VX Player", release-tag: "${{ inputs.release_tag }}", run-tests: false }
     secrets:
       keystore-base64: ${{ secrets.HALO_KEYSTORE_BASE64 }}

@@ -1,4 +1,1 @@
-plugins {
-    alias(libs.plugins.android.application) apply false
-    alias(libs.plugins.kotlin.compose) apply false
-}
+// Nothing here: the io.aravind9643.android-app plugin applied in app/ brings the Android and Compose plugins.

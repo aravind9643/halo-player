@@ -148,7 +148,8 @@ fun MusicScreen(ui: HaloUiState, vm: HaloViewModel) {
             when {
                 !allowed -> EmptyState(
                     Icons.Rounded.MusicNote, "Play your music too", "VX Player needs permission to list the songs on this device.", "Allow access",
-                ) { launcher.launch(permission) }
+                    onAction = { launcher.launch(permission) },
+                )
                 ui.music.isEmpty() && !ui.musicLoaded -> Box(Modifier.fillMaxSize(), Alignment.Center) { LoadingIndicator() }
                 ui.music.isEmpty() -> EmptyState(Icons.Rounded.MusicNote, "No music found", "Songs stored on this device show up here.")
                 else -> {
